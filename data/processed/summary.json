@@ -1,0 +1,11 @@
+{
+  "tracts": 206,
+  "cooling_centers": 145,
+  "total_population": 672079,
+  "served_pop_network_pct": 88.9,
+  "served_pop_buffer_pct": 95.5,
+  "high_vuln_tracts": 52,
+  "high_vuln_poorly_served_tracts": 4,
+  "high_vuln_poorly_served_pct": 7.7,
+  "people_in_priority_gaps": 10403
+}

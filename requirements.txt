@@ -1,0 +1,11 @@
+geopandas
+pyogrio
+shapely
+pyproj
+osmnx
+networkx
+mapclassify
+matplotlib
+requests
+numpy
+pandas
