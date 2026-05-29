@@ -26,7 +26,7 @@ The local picture is where the gaps appear. Fifty-two tracts fall in the high-vu
 
 ## Reproducing the analysis
 
-The analysis runs in three Python stages and finishes in QGIS. The environment is created with the pinned requirements,
+The analysis runs in three Python stages, after which a fourth stage builds the QGIS project and the map. The environment is created with the pinned requirements,
 
     python3.13 -m venv .venv
     source .venv/bin/activate
@@ -38,7 +38,7 @@ a free Census API key is requested at https://api.census.gov/data/key_signup.htm
     python scripts/02_process.py
     python scripts/03_preview.py
 
-which download the four source datasets into `data/raw`, build the analysis-ready `data/processed/dc_cooling_access.gpkg`, and render the draft figures into `layout`. The cartographic product is then assembled in QGIS by following `docs/QGIS_INSTRUCTIONS.md`, which styles the GeoPackage layers, builds the bivariate gap map and its legend, and exports the print layout.
+which download the four source datasets into `data/raw`, build the analysis-ready `data/processed/dc_cooling_access.gpkg`, and render the draft figures into `layout`. The QGIS project and the print layout are then built by `scripts/04_build_qgis.py`, which runs under the Python that ships inside QGIS, styles the GeoPackage layers, composes the layout, writes `dc_cooling_access.qgz`, and exports `layout/dc_cooling_access_gap.png`. The same steps done by hand in the QGIS interface, for anyone who would rather style the project interactively, are documented in `docs/QGIS_INSTRUCTIONS.md`.
 
 ## Limitations
 
@@ -46,4 +46,4 @@ The result is an estimate and depends on its inputs in ways worth stating plainl
 
 ## Contents of the repository
 
-The `scripts` folder holds the three pipeline stages, `data/processed` holds the GeoPackage that every map is drawn from, `docs` holds the step-by-step QGIS layout instructions and the bivariate color reference, `layout` holds the draft preview figures and the exported print layout, and `dc_cooling_access.qgz` is the QGIS project itself, which opens against the relative path to the GeoPackage so that anyone who clones the repository can reproduce the map.
+The `scripts` folder holds the four pipeline stages, `data/processed` holds the GeoPackage that every map is drawn from and the basemap raster the layout sits on, `docs` holds the step-by-step QGIS layout instructions and the bivariate color reference, `layout` holds the draft preview figures, the bivariate legend, and the exported print layout `dc_cooling_access_gap.png`, and `dc_cooling_access.qgz` is the QGIS project itself, which opens against the relative path to the GeoPackage so that anyone who clones the repository can reproduce the map.

@@ -6,3 +6,4 @@ data/raw/
 data/cache/
 cache/
 .DS_Store
+*.aux.xml

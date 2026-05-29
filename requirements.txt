@@ -6,6 +6,8 @@ osmnx
 networkx
 mapclassify
 matplotlib
+contextily
+rasterio
 requests
 numpy
 pandas

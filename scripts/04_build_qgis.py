@@ -30,6 +30,7 @@ from qgis.PyQt.QtCore import QRectF
 
 ROOT = Path(__file__).resolve().parent.parent
 GPKG = ROOT / "data" / "processed" / "dc_cooling_access.gpkg"
+BASEMAP = ROOT / "data" / "processed" / "basemap.tif"
 LEGEND = ROOT / "layout" / "bivariate_legend.png"
 QGZ = ROOT / "dc_cooling_access.qgz"
 OUT_PNG = ROOT / "layout" / "dc_cooling_access_gap.png"
@@ -72,25 +73,34 @@ def style_gaps(lyr):
 
 
 def basemap():
-    uri = ("type=xyz&url=https://basemaps.cartocdn.com/light_all/"
-           "%7Bz%7D/%7Bx%7D/%7By%7D.png&zmax=20&zmin=0")
-    return QgsRasterLayer(uri, "Positron basemap", "wms")
+    # A pre-rendered local raster (CartoDB Positron, written by stage 2) renders
+    # reliably in a headless export, unlike a live XYZ tile layer whose async
+    # tile requests do not complete during layout export.
+    if not BASEMAP.exists():
+        return None
+    return QgsRasterLayer(str(BASEMAP), "Positron basemap", "gdal")
 
 
 def build_layout(project, tracts, centers, gaps):
     layout = QgsPrintLayout(project)
     layout.initializeDefaults()
     layout.setName("DC cooling access gap")
+    # Force A4 portrait; initializeDefaults can hand back a landscape page,
+    # which pushes the legend and scale bar off the bottom.
+    page = layout.pageCollection().page(0)
+    page.setPageSize(QgsLayoutSize(210, 297, QgsUnitTypes.LayoutMillimeters))
 
     ext = tracts.extent()
     ext.scale(1.06)
 
     m = QgsLayoutItemMap(layout)
     m.attemptMove(QgsLayoutPoint(8, 20, QgsUnitTypes.LayoutMillimeters))
-    m.attemptResize(QgsLayoutSize(194, 208, QgsUnitTypes.LayoutMillimeters))
+    m.attemptResize(QgsLayoutSize(194, 200, QgsUnitTypes.LayoutMillimeters))
     m.setCrs(QgsCoordinateReferenceSystem("EPSG:26985"))
     m.setExtent(ext)
-    m.setBackgroundColor(QColor("white"))
+    # Light neutral fill so parks, water, and unpopulated tracts do not read as
+    # stark white where there is no choropleth.
+    m.setBackgroundColor(QColor("#f2f2f2"))
     layout.addLayoutItem(m)
 
     title = QgsLayoutItemLabel(layout)
@@ -159,28 +169,38 @@ def main():
     project = QgsProject.instance()
     project.setCrs(QgsCoordinateReferenceSystem("EPSG:26985"))
 
-    base = basemap()
     tracts = gpkg_layer("tracts", "Tracts (access x vulnerability)")
     centers = gpkg_layer("cooling_centers", "Cooling centers")
     gaps = gpkg_layer("priority_gaps", "Priority gap tracts")
+    base = basemap()
 
     style_tracts(tracts)
     style_centers(centers)
     style_gaps(gaps)
 
-    for lyr in (base, tracts, gaps, centers):
+    layers = [tracts, gaps, centers]
+    if base and base.isValid():
+        layers.append(base)
+    for lyr in layers:
         project.addMapLayer(lyr)
-    # draw order: basemap at bottom, then tracts, gaps outline, centers on top
+    # Draw order: basemap at the bottom, then the opaque choropleth, the gap
+    # outlines, and the cooling-center points on top. The choropleth covers
+    # populated tracts and the basemap shows through rivers and parks.
     root = project.layerTreeRoot()
-    order = [centers, gaps, tracts, base]
+    order = [centers, gaps, tracts] + ([base] if (base and base.isValid()) else [])
     root.setHasCustomLayerOrder(True)
     root.setCustomLayerOrder(order)
 
     layout = build_layout(project, tracts, centers, gaps)
 
+    # Store layer sources relative to the .qgz so the project opens for anyone
+    # who clones the repository, not just on this machine.
+    project.writeEntryBool("Paths", "/Absolute", False)
     project.write(str(QGZ))
     print(f"wrote {QGZ.name}")
 
+    if OUT_PNG.exists():
+        OUT_PNG.unlink()
     exporter = QgsLayoutExporter(layout)
     settings = QgsLayoutExporter.ImageExportSettings()
     settings.dpi = 300

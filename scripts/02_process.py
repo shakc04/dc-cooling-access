@@ -35,6 +35,7 @@ import pandas as pd
 import geopandas as gpd
 import osmnx as ox
 import networkx as nx
+import contextily as ctx
 from shapely.geometry import Point
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -199,6 +200,20 @@ def bivariate_class(tracts):
     return tracts
 
 
+def fetch_basemap(tracts):
+    """A local CartoDB Positron raster covering the District, for the layout.
+
+    Written here as a GeoTIFF so the QGIS layout has a basemap that renders in a
+    headless export; a live tile layer does not fetch reliably without a GUI.
+    """
+    w, s, e, n = tracts.to_crs(epsg=4326).total_bounds
+    pad = 0.012
+    ctx.bounds2raster(w - pad, s - pad, e + pad, n + pad,
+                      str(PROC / "basemap.tif"),
+                      source=ctx.providers.CartoDB.Positron, ll=True, zoom=13)
+    print("  basemap.tif written")
+
+
 def main():
     print("Tracts and demographics")
     tracts = load_tracts()
@@ -231,6 +246,9 @@ def main():
     buff.to_file(GPKG, layer="buffer_served_area", driver="GPKG")
     tracts.to_file(GPKG, layer="tracts", driver="GPKG")
     gaps.to_file(GPKG, layer="priority_gaps", driver="GPKG")
+
+    print("Basemap")
+    fetch_basemap(tracts)
 
     served_pop = (tracts["served_frac_pop"] * tracts["total_pop"]).sum()
     total_pop = tracts["total_pop"].sum()
